@@ -792,12 +792,17 @@ async function htmlToBlob(html, W){
 
 function saveMemory(){
   // บันทึก soldSizesMap + salePriceMap ลง Firebase เพื่อจำทุกรหัส
-  if(!db||!fbConnected) return;
-  db.ref(shopPath+'/memory').update({
+  if(!db) return;
+  const doSave=()=>db.ref(shopPath+'/memory').update({
     soldSizesMap: soldSizesMap,
     salePriceMap: salePriceMap,
     ts: Date.now()
-  });
+  }).catch(e=>showToast('❌ บันทึกความจำราคา/ไซส์ไม่สำเร็จ: '+(e&&e.message||e)));
+  if(fbConnected){ doSave(); return; }
+  // ✅ ถ้าเน็ตหลุดชั่วคราว (เช่นตอนเลือกไฟล์บนมือถือ) ให้รอเชื่อมต่อแล้วบันทึกซ้ำ ไม่ทิ้งเงียบ ๆ
+  if(window._memRetry) return;
+  window._memRetry=setInterval(()=>{ if(fbConnected){ clearInterval(window._memRetry); window._memRetry=null; doSave(); } },1000);
+  setTimeout(()=>{ if(window._memRetry){ clearInterval(window._memRetry); window._memRetry=null; showToast('⚠️ บันทึกความจำราคา/ไซส์ไม่สำเร็จ (ไม่มีเน็ต) กรุณาลองอีกครั้งค่ะ'); } },30000);
 }
 
 function loadMemory(){
